@@ -225,12 +225,16 @@
       document.getElementById(tabId).classList.add('active');
       if (tabId === 'blogs') { returnToBlogList(); }
     }
+
     function openBlogArticle(which) {
       document.getElementById('blogList').style.display = 'none';
       document.querySelectorAll('.blog-article').forEach(el => el.classList.remove('active'));
       document.getElementById('blog-' + which).classList.add('active');
-      if (which === 'skyward') { initFuelChart(); }
+
+      // Ensure chart initializes AFTER the article becomes visible
+      if (which === 'skyward') { setTimeout(initFuelChart, 50); }
     }
+
     function returnToBlogList() {
       document.getElementById('blogList').style.display = 'grid';
       document.querySelectorAll('.blog-article').forEach(el => el.classList.remove('active'));
@@ -239,16 +243,23 @@
     }
   </script>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3"></script>
   <script>
     let skyChart;
+
     function initFuelChart() {
       const canvas = document.getElementById('fuelChart');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
+
+      // Destroy prior instance if user navigates away and back
       if (skyChart) { skyChart.destroy(); skyChart = null; }
+
+      // Example series (illustrative)
       const labels = [1970, 1980, 1990, 2001, 2008, 2013, 2019, 2020, 2024];
-      const values = [150, 180, 200, 195, 185, 220, 245, 160, 240];
+      const values = [150, 180, 200, 195, 185, 220, 245, 160, 240]; // Mt (example)
+
       const eventDetails = {
         1970: "First-gen wide-bodies expand capacity; higher fuel burn per passenger than today.",
         1980: "Twin-engine ETOPS and efficiency gains begin to spread.",
@@ -260,6 +271,7 @@
         2020: "COVID shock collapses demand; historic one-year drop in fuel burn.",
         2024: "Rebound near/above prior highs; SAF still <1% of fuel; contrails/non-CO₂ remain concerns."
       };
+
       skyChart = new Chart(ctx, {
         type: 'line',
         data: {
@@ -269,5 +281,59 @@
             data: values,
             fill: false,
             borderColor: '#2563eb',
-            backgroundColor: '#1e40af',
-            tension:
+            pointBackgroundColor: '#1e40af',
+            tension: 0.2,
+            pointRadius: 4,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            tooltip: {
+              callbacks: {
+                afterLabel: function(context) {
+                  const year = context.label;
+                  return eventDetails[year] ? "Event: " + eventDetails[year] : "";
+                }
+              }
+            },
+            legend: { display: true }
+          },
+          scales: {
+            x: { ticks: { color: '#0f172a' }, grid: { color: '#e2e8f0' } },
+            y: {
+              beginAtZero: false,
+              title: { display: true, text: 'Million tonnes (Mt)' },
+              ticks: { color: '#0f172a' },
+              grid: { color: '#e2e8f0' }
+            }
+          },
+          onClick: (evt) => {
+            const info = document.getElementById('eventInfo');
+            const points = skyChart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
+            if (points.length) {
+              const idx = points[0].index;
+              const year = labels[idx];
+              const value = values[idx];
+              const detail = eventDetails[year] || 'No event data available.';
+              info.innerHTML = `
+                <strong>${year}</strong> — ~${value} Mt estimated fuel consumption.<br/>
+                <em>Context:</em> ${detail}<br/>
+                <span style="color:#334155">Higher total fuel burn contributes to CO₂ and non-CO₂ effects (e.g., contrails), amplifying climate impact.</span>
+              `;
+              info.style.display = 'block';
+            }
+          }
+        }
+      });
+    }
+
+    // Optional: resize chart on window resize
+    window.addEventListener('resize', () => {
+      if (skyChart) skyChart.resize();
+    });
+  </script>
+</body>
+</html>
